@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.openminion/
+output/
+.pytest_cache/
+debug_stub.py
