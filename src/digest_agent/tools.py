@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -27,7 +28,9 @@ OUTPUT_DIR = Path("output")
 
 def set_output_dir(path: str | Path) -> None:
     global OUTPUT_DIR
-    OUTPUT_DIR = Path(path)
+    # Resolve to absolute: the OpenMinion runtime may run tools with a
+    # different working directory than the CLI was started from.
+    OUTPUT_DIR = Path(path).expanduser().resolve()
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -44,20 +47,24 @@ def _github_get(url: str) -> list | dict:
         return {"error": f"GitHub API unreachable: {exc.reason}"}
 
 
+def _log(message: str) -> None:
+    """Log tool invocations to stderr so runs are auditable."""
+    print(f"[tool] {message}", file=sys.stderr, flush=True)
+
+
 @tool
 def fetch_repo_activity(repo: str, days: int = 7) -> str:
-    """Fetch recent public activity for a GitHub repo (owner/name).
-
-    Returns the latest releases and commits from the last ``days`` days
-    as a JSON string. Uses the unauthenticated public GitHub API.
+    """Fetch recent public activity (releases + commits) for a GitHub repo
+    (owner/name) as JSON. Uses the public GitHub API, no auth.
     """
+    _log(f"fetch_repo_activity(repo={repo!r}, days={days})")
     repo = repo.strip()
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
         return json.dumps({"repo": repo, "error": "invalid repo, expected owner/name"})
     since = (datetime.now(timezone.utc) - timedelta(days=max(1, days))).isoformat()
-    releases = _github_get(f"{GITHUB_API}/repos/{repo}/releases?per_page=5")
+    releases = _github_get(f"{GITHUB_API}/repos/{repo}/releases?per_page=3")
     commits = _github_get(
-        f"{GITHUB_API}/repos/{repo}/commits?since={since}&per_page=10"
+        f"{GITHUB_API}/repos/{repo}/commits?since={since}&per_page=5"
     )
 
     def _release(item: dict) -> dict:
@@ -65,7 +72,7 @@ def fetch_repo_activity(repo: str, days: int = 7) -> str:
             "tag": item.get("tag_name"),
             "name": item.get("name"),
             "published_at": item.get("published_at"),
-            "body": (item.get("body") or "")[:500],
+            "body": (item.get("body") or "")[:200],
         }
 
     def _commit(item: dict) -> dict:
@@ -89,9 +96,8 @@ def fetch_repo_activity(repo: str, days: int = 7) -> str:
 @tool
 def read_previous_digest() -> str:
     """Read the most recent digest file in the output directory, if any.
-
-    Used to avoid repeating items that were already covered.
     """
+    _log("read_previous_digest()")
     digests = sorted(OUTPUT_DIR.glob("digest-*.md"))
     if not digests:
         return "No previous digest found."
@@ -101,13 +107,21 @@ def read_previous_digest() -> str:
 
 @tool
 def save_digest(filename: str, markdown: str) -> str:
-    """Save a digest as a Markdown file in the output directory.
-
-    ``filename`` must look like ``digest-YYYY-MM-DD.md``; anything else is
-    rejected so the agent can only write digest files, nowhere else.
+    """Save markdown as digest-YYYY-MM-DD.md in the output directory.
     """
+    _log(f"save_digest(filename={filename!r}, markdown_chars={len(markdown)})")
     if not re.fullmatch(r"digest-\d{4}-\d{2}-\d{2}\.md", filename.strip()):
         return "ERROR: filename must be digest-YYYY-MM-DD.md"
+    if len(markdown.strip()) < 100:
+        return (
+            "ERROR: digest too short (under 100 characters). Write a real "
+            "digest: one section per repository listing the releases and "
+            "commits the fetch tools returned. Releases ARE activity: list "
+            "their tags, names and dates. 'No new activity' is only the line "
+            "for a repository with zero releases AND zero commits, never the "
+            "whole digest. Call save_digest again with the full markdown."
+        )
     target = OUTPUT_DIR / filename.strip()
     target.write_text(markdown, encoding="utf-8")
+    _log(f"save_digest wrote {target}")
     return f"Saved digest to {target}"

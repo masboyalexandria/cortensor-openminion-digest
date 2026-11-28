@@ -28,7 +28,7 @@ class _FakeResponse:
 
 def _fake_urlopen(request, timeout=30):
     url = request.full_url
-    if url.endswith("/releases?per_page=5"):
+    if url.endswith("/releases?per_page=3"):
         return _FakeResponse([{
             "tag_name": "v0.1.24", "name": "Release 0.1.24",
             "published_at": "2026-11-28T00:00:00Z", "body": "Bug fixes",
@@ -60,11 +60,12 @@ def test_fetch_repo_activity_rejects_bad_repo():
 
 def test_save_and_read_digest_roundtrip(tmp_path):
     tools.set_output_dir(tmp_path)
-    result = tools.save_digest("digest-2026-11-29.md", "# Digest\n- item")
+    long_md = "# Digest\n\n## OpenMinion/openminion\n- Release v0.1.24 with bug fixes and improvements.\n\n## cortensor/installer\n- No new activity in the last 7 days.\n"
+    result = tools.save_digest("digest-2026-11-29.md", long_md)
     assert "Saved digest" in result
     assert (tmp_path / "digest-2026-11-29.md").read_text().startswith("# Digest")
     previous = tools.read_previous_digest()
-    assert "item" in previous
+    assert "v0.1.24" in previous
 
 
 def test_save_digest_rejects_path_escape(tmp_path):
@@ -72,6 +73,12 @@ def test_save_digest_rejects_path_escape(tmp_path):
     assert "ERROR" in tools.save_digest("../evil.md", "x")
     assert "ERROR" in tools.save_digest("notes.txt", "x")
     assert not (tmp_path / "evil.md").exists()
+
+
+def test_save_digest_rejects_too_short(tmp_path):
+    tools.set_output_dir(tmp_path)
+    assert "ERROR" in tools.save_digest("digest-2026-11-28.md", "No new activity")
+    assert not (tmp_path / "digest-2026-11-28.md").exists()
 
 
 def test_read_previous_digest_empty(tmp_path):

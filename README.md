@@ -9,8 +9,11 @@ commits), without repeating items already covered by the previous digest.
 
 - **Default repos watched:** `OpenMinion/openminion`,
   `cortensor/installer`, `OpenMinion/openminion-examples`
-- **Model:** local Ollama (`llama3.2:1b`) — no API key, no cloud cost.
+- **Model:** local Ollama (`qwen2.5:1.5b`) — no API key, no cloud cost.
   Any OpenAI-compatible provider works via the OpenMinion config.
+  (First tried `llama3.2:1b`, then `qwen2.5:3b`: the 1B model refused the
+  workflow outright, and the 3B model generates at ~0.8 tok/s on this CPU —
+  too slow for the SDK's multi-phase loop. See SUBMISSION.md.)
 - **Output:** `output/digest-YYYY-MM-DD.md`
 
 ## Quick start
@@ -21,7 +24,10 @@ source .venv/bin/activate
 pip install -r requirements.txt
 
 # 1. Install Ollama (https://ollama.com) and pull the model
-ollama pull llama3.2:1b
+#    NOTE: on this VM, install Ollama under ~/.local/ollama (persistent)
+#    instead of /usr/local — /usr/local is wiped on VM restart.
+#    A copy of the installer tarball is kept in .tools/ for reinstalls.
+ollama pull qwen2.5:1.5b
 
 # 2. Write the OpenMinion config pointing at local Ollama
 bash scripts/setup_ollama.sh
@@ -38,7 +44,7 @@ Options:
 
 ```bash
 python -m digest_agent --repos OpenMinion/openminion cortensor/installer \
-    --days 7 --output-dir output --model llama3.2:1b
+    --days 7 --output-dir output --model qwen2.5:1.5b
 ```
 
 ## How it works
@@ -55,8 +61,18 @@ The agent (`src/digest_agent/agent.py`) runs one turn per digest: fetch each
 repo, read the previous digest, write the new digest, reply with a short
 summary. Tool calls are auto-approved by a callback because the tools are
 bounded: read-only public fetches plus writes to one filename pattern in one
-directory. A persistent `session_id` (`digest-session`) keeps the run in one
-OpenMinion session.
+directory. Each attempt gets a fresh `session_id`: the runtime persists turns
+per session, so reusing one makes retries repeat the first attempt's outcome
+instead of sampling independently.
+
+Two modes: the default is hybrid — the GitHub fetches run deterministically
+in Python and the agent does the dedup + write step. `--full` lets the agent
+drive the fetches too. The demo video used `--full` (real run 19, 28 Nov
+2026): the agent fetched both repos, read the previous digest, saved a
+15-character digest that the `save_digest` guard rejected as too short, then
+corrected itself and saved the real 214-byte digest. The turn then timed out
+in finalization, after the file was written — the file, not the turn's clean
+return, is the success criterion.
 
 ## Building Blocks Tested
 
@@ -66,7 +82,8 @@ See [SUBMISSION.md](SUBMISSION.md) for the full "Building Blocks Tested" and
 ## Demo video
 
 [YouTube demo (unlisted, silent screen recording)](https://youtu.be/REPLACE-WITH-VIDEO-ID)
-— shows the agent running end-to-end and the digest it writes.
+— 67 seconds, shows the agent running end-to-end and the digest it writes.
+The rendered file is also in this repo: `demo-digest-agent.mp4`.
 
 ## License
 

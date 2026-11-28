@@ -24,7 +24,11 @@ sys.path.insert(0, str(ROOT / "src"))
 
 REPOS = ["OpenMinion/openminion", "cortensor/installer"]
 TODAY = date.today().isoformat()
-CANNED_MD = "# Test Digest\n\n## OpenMinion/openminion\n- stub item one\n\n## cortensor/installer\n- no new activity\n"
+CANNED_MD = (
+    "# Test Digest\n\n"
+    "## OpenMinion/openminion\n- stub item one: release v0.1.24 noted.\n\n"
+    "## cortensor/installer\n- no new activity in the last 7 days.\n"
+)
 
 
 def make_script():
@@ -188,7 +192,8 @@ def test_agent_end_to_end_offline(tmp_path, stub_server):
     run = subprocess.run(
         [venv_python, "-m", "digest_agent",
          "--repos", *REPOS, "--days", "7",
-         "--config", str(config), "--output-dir", str(out_dir)],
+         "--config", str(config), "--output-dir", str(out_dir),
+         "--full", "--timeout", "300"],
         capture_output=True, text=True, timeout=300, cwd=tmp_path, env=env)
     assert run.returncode == 0, run.stdout + run.stderr
 

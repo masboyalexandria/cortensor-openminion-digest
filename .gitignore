@@ -4,4 +4,7 @@ __pycache__/
 .openminion/
 output/
 .pytest_cache/
-debug_stub.py
+.tools/
+ollama-serve.log
+real-run*.log
+ollama-pull*.log
