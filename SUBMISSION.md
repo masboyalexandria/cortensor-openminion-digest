@@ -2,7 +2,7 @@
 
 Project: **OpenMinion Digest Agent**
 Repo: https://github.com/masboyalexandria/cortensor-openminion-digest
-Demo video: https://youtu.be/REPLACE-WITH-VIDEO-ID (67 s, silent screen
+Demo video: https://youtu.be/qAoC4J5_u54 (67 s, silent screen
 recording; the rendered file is `demo-digest-agent.mp4` in this repo)
 
 ## What it does
