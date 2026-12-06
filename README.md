@@ -81,7 +81,7 @@ See [SUBMISSION.md](SUBMISSION.md) for the full "Building Blocks Tested" and
 
 ## Demo video
 
-[YouTube demo (unlisted, silent screen recording)](https://youtu.be/REPLACE-WITH-VIDEO-ID)
+[YouTube demo (unlisted, silent screen recording)](https://youtu.be/qAoC4J5_u54)
 — 67 seconds, shows the agent running end-to-end and the digest it writes.
 The rendered file is also in this repo: `demo-digest-agent.mp4`.
 
