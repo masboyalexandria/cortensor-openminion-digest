@@ -7,6 +7,9 @@ Every run, the agent watches a list of public GitHub repositories and writes
 one dated Markdown digest: what changed in the last 7 days (releases and
 commits), without repeating items already covered by the previous digest.
 
+- **Demo video:** https://youtu.be/qAoC4J5_u54
+- **BUIDL:** https://dorahacks.io/build/53519
+
 - **Default repos watched:** `OpenMinion/openminion`,
   `cortensor/installer`, `OpenMinion/openminion-examples`
 - **Model:** local Ollama (`qwen2.5:1.5b`) — no API key, no cloud cost.
